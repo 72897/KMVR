@@ -14,6 +14,7 @@ Small freight companies often have a website that is only a brochure. Customers 
 
 ## Features
 
+- Insurance for the value of the goods, added to every price
 - Price comparison for road, rail, air and sea, using the larger of real and volume weight
 - Booking that gives a tracking number with a check digit, so typing mistakes are caught
 - Shipment tracking with stages

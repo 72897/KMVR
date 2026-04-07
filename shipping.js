@@ -1,8 +1,9 @@
 // Prices are demo rates in rupees. "divisor" turns cm3 into the kilos a carrier charges for.
 const MODES = {
-  sea: { name: "Sea", divisor: 1000, perKg: 18, minimum: 2500, days: 28 },
-  road: { name: "Road", divisor: 4000, perKg: 32, minimum: 900, days: 7 },
-  air: { name: "Air", divisor: 6000, perKg: 240, minimum: 1800, days: 4 },
+  sea: { name: "Sea", divisor: 1000, perKg: 18, minimum: 2500, days: 28, carbon: 0.016 },
+  rail: { name: "Rail", divisor: 3000, perKg: 24, minimum: 1500, days: 12, carbon: 0.028 },
+  road: { name: "Road", divisor: 4000, perKg: 32, minimum: 900, days: 7, carbon: 0.105 },
+  air: { name: "Air", divisor: 6000, perKg: 240, minimum: 1800, days: 4, carbon: 0.602 },
 };
 const STAGES = [
   [0, "Booked"],
@@ -27,8 +28,20 @@ function quote(mode, { weight, length, width, height }) {
   };
 }
 
+/** Rough kilos of CO2 for the real weight. "carbon" is kilos per tonne and kilometre. */
+const footprint = (mode, weight, km = 2000) => Math.round((weight / 1000) * km * MODES[mode].carbon * 10) / 10;
+
+/** 1.2% of the value, but never less than 150 rupees. Nothing for goods without a value. */
+const insurance = (value) => (value > 0 ? Math.max(150, Math.round(value * 0.012)) : 0);
+
 const quoteAll = (parcel) =>
   Object.keys(MODES).map((mode) => quote(mode, parcel)).filter(Boolean).sort((a, b) => a.price - b.price);
+
+/** The list is sorted by price, so the first offer is the cheapest one. */
+function label(offer, offers) {
+  if (offer.days === Math.min(...offers.map((other) => other.days))) return offer === offers[0] ? "Cheapest and fastest" : "Fastest";
+  return offer === offers[0] ? "Cheapest" : "";
+}
 
 // The last digit is a checksum, so a mistyped tracking number is noticed at once.
 const checkDigit = (digits) => [...digits].reduce((sum, digit, i) => sum + digit * (i % 2 ? 3 : 7), 0) % 10;
@@ -53,4 +66,4 @@ function progress(shipment, now = Date.now()) {
   };
 }
 
-if (typeof module !== "undefined") module.exports = { MODES, quote, quoteAll, trackingNumber, isTrackingNumber, progress };
+if (typeof module !== "undefined") module.exports = { MODES, quote, insurance, footprint, quoteAll, label, trackingNumber, isTrackingNumber, progress };

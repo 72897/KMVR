@@ -64,7 +64,7 @@ function track(text) {
 }
 
 function book(details, offer) {
-  const shipment = { number: trackingNumber(), ...details, mode: offer.mode, price: offer.price, bookedAt: new Date().toISOString() };
+  const shipment = { number: trackingNumber(), ...details, mode: offer.mode, price: offer.price + (details.insurance || 0), bookedAt: new Date().toISOString() };
   shipments.unshift(shipment);
   save();
   $("quotes").replaceChildren(element("p", `Booked. Your tracking number is ${shipment.number}.`));
@@ -76,15 +76,20 @@ $("quote-form").addEventListener("submit", (event) => {
   const form = Object.fromEntries(new FormData(event.target));
   const parcel = Object.fromEntries(["weight", "length", "width", "height"].map((key) => [key, Number(form[key])]));
   const details = { from: form.from.trim(), to: form.to.trim() };
+  const cover = insurance(Number(form.value));
+  if (cover) details.insurance = cover;
   $("quotes").replaceChildren(
-    ...quoteAll(parcel).map((offer) => {
+    ...quoteAll(parcel).map((offer, _, offers) => {
       const card = element("div", "", "quote");
       const button = element("button", `Book ${MODES[offer.mode].name.toLowerCase()}`);
       button.addEventListener("click", () => book(details, offer));
       card.append(
         element("h3", MODES[offer.mode].name),
-        element("strong", rupees(offer.price)),
+        element("em", label(offer, offers)),
+        element("strong", rupees(offer.price + cover)),
+        ...(cover ? [element("span", `${rupees(cover)} of this is insurance`)] : []),
         element("span", `${offer.days} days`),
+        element("span", `About ${footprint(offer.mode, parcel.weight)} kg CO₂ for 2,000 km`),
         element("span", `${offer.chargeable} kg charged${offer.byVolume ? ", by volume" : ""}`),
         button
       );
