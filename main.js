@@ -1,0 +1,101 @@
+const KEY = "kmvr-shipments";
+const $ = (id) => document.getElementById(id);
+const rupees = (value) => value.toLocaleString("en-IN", { style: "currency", currency: "INR", maximumFractionDigits: 0 });
+const day = (date) => new Date(date).toLocaleDateString("en-IN", { day: "numeric", month: "short", year: "numeric" });
+
+let shipments = [];
+try {
+  const saved = JSON.parse(localStorage.getItem(KEY));
+  if (Array.isArray(saved)) shipments = saved;
+} catch {
+  // start with an empty list when the saved data cannot be read
+}
+
+function element(tag, text, className) {
+  const node = document.createElement(tag);
+  node.textContent = text ?? "";
+  if (className) node.className = className;
+  return node;
+}
+
+function save() {
+  localStorage.setItem(KEY, JSON.stringify(shipments));
+  drawShipments();
+}
+
+function drawShipments() {
+  $("shipments").replaceChildren(
+    ...shipments.map((shipment) => {
+      const row = element("li");
+      const open = element("button", shipment.number, "link");
+      open.addEventListener("click", () => track(shipment.number));
+      const remove = element("button", "Remove", "link");
+      remove.setAttribute("aria-label", `Remove ${shipment.number}`);
+      remove.addEventListener("click", () => {
+        shipments = shipments.filter((other) => other !== shipment);
+        save();
+      });
+      row.append(open, element("span", `${shipment.from} to ${shipment.to}, ${progress(shipment).stage}`), remove);
+      return row;
+    })
+  );
+  $("no-shipments").hidden = shipments.length > 0;
+}
+
+function track(text) {
+  const number = text.trim().toUpperCase();
+  const shipment = shipments.find((item) => item.number === number);
+  $("track-number").value = number;
+  const result = $("track-result");
+  if (!shipment) {
+    result.replaceChildren(
+      element("p", isTrackingNumber(number) ? "This shipment was not booked in this browser." : "This is not a valid tracking number. Check the digits.")
+    );
+    return;
+  }
+  const { steps, arrives } = progress(shipment);
+  const list = element("ol", "", "steps");
+  list.append(...steps.map((step) => element("li", step.name, step.done ? "done" : "")));
+  result.replaceChildren(
+    element("p", `${shipment.from} to ${shipment.to} by ${MODES[shipment.mode].name.toLowerCase()}, expected on ${day(arrives)}`),
+    list
+  );
+  result.scrollIntoView({ block: "nearest" });
+}
+
+function book(details, offer) {
+  const shipment = { number: trackingNumber(), ...details, mode: offer.mode, price: offer.price, bookedAt: new Date().toISOString() };
+  shipments.unshift(shipment);
+  save();
+  $("quotes").replaceChildren(element("p", `Booked. Your tracking number is ${shipment.number}.`));
+  track(shipment.number);
+}
+
+$("quote-form").addEventListener("submit", (event) => {
+  event.preventDefault();
+  const form = Object.fromEntries(new FormData(event.target));
+  const parcel = Object.fromEntries(["weight", "length", "width", "height"].map((key) => [key, Number(form[key])]));
+  const details = { from: form.from.trim(), to: form.to.trim() };
+  $("quotes").replaceChildren(
+    ...quoteAll(parcel).map((offer) => {
+      const card = element("div", "", "quote");
+      const button = element("button", `Book ${MODES[offer.mode].name.toLowerCase()}`);
+      button.addEventListener("click", () => book(details, offer));
+      card.append(
+        element("h3", MODES[offer.mode].name),
+        element("strong", rupees(offer.price)),
+        element("span", `${offer.days} days`),
+        element("span", `${offer.chargeable} kg charged${offer.byVolume ? ", by volume" : ""}`),
+        button
+      );
+      return card;
+    })
+  );
+});
+
+$("track-form").addEventListener("submit", (event) => {
+  event.preventDefault();
+  track($("track-number").value);
+});
+
+drawShipments();
