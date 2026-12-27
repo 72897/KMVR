@@ -40,6 +40,7 @@ function drawShipments() {
     })
   );
   $("no-shipments").hidden = shipments.length > 0;
+  $("export").hidden = shipments.length === 0;
 }
 
 function track(text) {
@@ -56,9 +57,15 @@ function track(text) {
   const { steps, arrives } = progress(shipment);
   const list = element("ol", "", "steps");
   list.append(...steps.map((step) => element("li", step.name, step.done ? "done" : "")));
+  const copy = element("button", "Copy link", "link");
+  copy.addEventListener("click", async () => {
+    const link = `${location.href.split("#")[0]}#track=${number}`;
+    copy.textContent = await navigator.clipboard.writeText(link).then(() => "Copied", () => link);
+  });
   result.replaceChildren(
     element("p", `${shipment.from} to ${shipment.to} by ${MODES[shipment.mode].name.toLowerCase()}, expected on ${day(arrives)}`),
-    list
+    list,
+    copy
   );
   result.scrollIntoView({ block: "nearest" });
 }
@@ -103,4 +110,20 @@ $("track-form").addEventListener("submit", (event) => {
   track($("track-number").value);
 });
 
+$("export").addEventListener("click", () => {
+  const link = element("a");
+  link.href = URL.createObjectURL(new Blob(["\ufeff", toCsv(shipments)], { type: "text/csv" }));
+  link.download = "shipments.csv";
+  link.click();
+  setTimeout(() => URL.revokeObjectURL(link.href), 1000);
+});
+
+// index.html#track=KMVR123456789 opens that shipment
+function openFromLink() {
+  const number = new URLSearchParams(location.hash.slice(1)).get("track");
+  if (number) track(number);
+}
+window.addEventListener("hashchange", openFromLink);
+
 drawShipments();
+openFromLink();

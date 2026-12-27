@@ -66,4 +66,14 @@ function progress(shipment, now = Date.now()) {
   };
 }
 
-if (typeof module !== "undefined") module.exports = { MODES, quote, insurance, footprint, quoteAll, label, trackingNumber, isTrackingNumber, progress };
+/** Text that a spreadsheet would run as a formula gets an apostrophe in front. */
+function toCsv(shipments, now = Date.now()) {
+  const cell = (value) => {
+    const text = String(value ?? "");
+    return `"${(/^[=+\-@]/.test(text) ? `'${text}` : text).replaceAll('"', '""')}"`;
+  };
+  const rows = shipments.map((item) => [item.number, item.from, item.to, MODES[item.mode].name, item.price, progress(item, now).stage, item.bookedAt.slice(0, 10)]);
+  return [["Number", "From", "To", "By", "Price", "Stage", "Booked"], ...rows].map((row) => row.map(cell).join(",")).join("\r\n");
+}
+
+if (typeof module !== "undefined") module.exports = { MODES, quote, insurance, footprint, quoteAll, label, trackingNumber, isTrackingNumber, progress, toCsv };

@@ -54,3 +54,9 @@ test("sea has the smallest footprint and air the largest", () => {
   assert.deepEqual([sea, road, air], [32, 210, 1204]);
   assert.equal(shipping.footprint("road", 500, 100), 5.3);
 });
+
+test("the CSV file quotes text and disarms formulas", () => {
+  const bookedAt = "2026-01-10T08:00:00.000Z";
+  const csv = shipping.toCsv([{ number: "KMVR1", from: '=1+1', to: 'New "Delhi"', mode: "road", price: 900, bookedAt }], Date.parse(bookedAt));
+  assert.equal(csv.split("\r\n")[1], `"KMVR1","'=1+1","New ""Delhi""","Road","900","Booked","2026-01-10"`);
+});
